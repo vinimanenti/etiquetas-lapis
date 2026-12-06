@@ -13,8 +13,8 @@ migrations_dir = "migrations"
 # Valores públicos (não secretos). Os segredos vão no painel da Cloudflare ou em .dev.vars (local).
 [vars]
 SITE_URL = "https://escolar.printlabdtf.com.br"
-ORIGEM_CEP = "17400000"
-PACOTE_PESO_KG = "0.05"
-PACOTE_ALTURA_CM = "2"
-PACOTE_LARGURA_CM = "16"
-PACOTE_COMPRIMENTO_CM = "23"
+ORIGEM_CEP = "17404-524"
+PACOTE_PESO_KG = "0.30"
+PACOTE_ALTURA_CM = "1"
+PACOTE_LARGURA_CM = "19"
+PACOTE_COMPRIMENTO_CM = "25"
