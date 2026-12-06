@@ -87,7 +87,7 @@ No checkout, o botão de pagar abre uma página que simula o Mercado Pago, com a
    - **URL de produção**: `https://escolar.printlabdtf.com.br/api/webhooks/mercadopago`
    - **Eventos**: **Pagamentos**
    - Salve e copie a **assinatura secreta** para o segredo `MP_WEBHOOK_SECRET`.
-4. **Parcelamento sem juros**: o site oferece até 4x, mas quem decide se tem juros é a sua conta. Para anunciar "4x sem juros", ative a oferta de parcelas sem juros nas configurações de custos da conta do Mercado Pago. Se não quiser absorver os juros, tire o "sem juros" dos textos do site.
+4. **Parcelamento**: o site oferece até 4x no cartão, com os juros do Mercado Pago pagos pelo cliente (os textos dizem só "em até 4x"). Se um dia ativar o parcelamento sem juros na conta do Mercado Pago, dá para voltar a anunciar "sem juros".
 
 O site também manda o endereço do webhook em cada pagamento. Mesmo sem webhook, a página /obrigado e o botão "Consultar Mercado Pago" do painel conferem o pagamento direto na API.
 

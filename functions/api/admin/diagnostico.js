@@ -8,7 +8,8 @@ import { MP_URL_PADRAO } from '../../_lib/mercadopago.js';
 function tipoDoToken(token) {
   if (!token) return 'não cadastrado';
   if (token.startsWith('TEST-')) return 'teste (TEST-…)';
-  if (token.startsWith('APP_USR-')) return 'produção (APP_USR-…)';
+  // O Mercado Pago usa APP_USR- tanto nas credenciais de teste quanto nas de produção.
+  if (token.startsWith('APP_USR-')) return 'APP_USR-… (teste ou produção: confira no painel do Mercado Pago qual você copiou)';
   return 'formato desconhecido';
 }
 

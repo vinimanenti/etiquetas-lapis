@@ -13,7 +13,7 @@ export const LIMITES = {
   caracteresPorNome: 30,
   kitsPorPedido: 20,
   diasProducao: 3, // dias úteis antes do envio (produção sob encomenda)
-  parcelasSemJuros: 4,
+  parcelasSemJuros: 4, // máximo de parcelas no cartão (os juros, se houver, são do Mercado Pago)
   parcelaMinimaCentavos: 500,
 };
 
@@ -99,7 +99,7 @@ export function calcularSubtotal(itens) {
   return subtotal;
 }
 
-/** Opções de parcelamento sem juros (até 4x, respeitando a parcela mínima). */
+/** Opções de parcelamento (até 4x, respeitando a parcela mínima). */
 export function parcelas(totalCentavos) {
   const opcoes = [];
   for (let numero = 1; numero <= LIMITES.parcelasSemJuros; numero++) {

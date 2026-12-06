@@ -13,7 +13,7 @@ describe('catálogo', () => {
     expect([1, 2, 3].map(etiquetasPorNome)).toEqual([150, 75, 50]);
     expect(() => etiquetasPorNome(4)).toThrow();
   });
-  it('parcela em até 4x sem juros respeitando a parcela mínima', () => {
+  it('parcela em até 4x respeitando a parcela mínima', () => {
     expect(parcelas(2490).map((p) => p.number)).toEqual([1, 2, 3, 4]);
     expect(parcelas(1200).map((p) => p.number)).toEqual([1, 2]);
     expect(parcelas(12110).every((p) => p.total === 12110)).toBe(true);
