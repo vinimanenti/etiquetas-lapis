@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Finalizar compra | PrintLab Escolar</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#f5c518" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <a class="pular" href="#principal">Pular para o conteúdo</a>
+  <header id="topo"></header>
+  <main id="principal" class="checkout caderno">
+    <div class="recipiente">
+      <h1>Finalizar compra</h1>
+      <div class="checkout-vazio cartao" data-vazio hidden>
+        <h2>Seu carrinho está vazio</h2>
+        <p>Personalize um kit antes de finalizar a compra.</p>
+        <a class="botao" href="/#personalizar">Personalizar agora</a>
+      </div>
+      <div class="checkout-grade" data-conteudo hidden>
+        <form class="checkout-form" data-form novalidate>
+          <section class="cartao etapa" aria-labelledby="etapa-dados">
+            <h2 id="etapa-dados"><span class="etapa-num">1</span> Seus dados</h2>
+            <div class="grade-campos">
+              <div class="campo largo"><label for="nome">Nome completo</label><input id="nome" name="nome" autocomplete="name" required /><div class="erro-campo" data-erro="nome"></div></div>
+              <div class="campo largo"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required /><div class="ajuda">Enviamos a confirmação e o rastreio para cá.</div><div class="erro-campo" data-erro="email"></div></div>
+              <div class="campo"><label for="cpf">CPF</label><input id="cpf" name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required /><div class="erro-campo" data-erro="cpf"></div></div>
+              <div class="campo"><label for="telefone">Celular (WhatsApp)</label><input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(14) 99999-9999" maxlength="15" required /><div class="erro-campo" data-erro="telefone"></div></div>
+            </div>
+          </section>
+
+          <section class="cartao etapa" aria-labelledby="etapa-entrega">
+            <h2 id="etapa-entrega"><span class="etapa-num">2</span> Entrega</h2>
+            <div class="grade-campos">
+              <div class="campo"><label for="cep">CEP</label><input id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" required /><div class="ajuda"><a href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a></div><div class="erro-campo" data-erro="cep"></div></div>
+              <div class="campo"></div>
+              <div class="campo largo"><label for="logradouro">Rua / Avenida</label><input id="logradouro" name="logradouro" autocomplete="address-line1" required /><div class="erro-campo" data-erro="logradouro"></div></div>
+              <div class="campo"><label for="numero">Número</label><input id="numero" name="numero" autocomplete="off" required /><div class="erro-campo" data-erro="numero"></div></div>
+              <div class="campo"><label for="complemento">Complemento <span class="ajuda">(opcional)</span></label><input id="complemento" name="complemento" autocomplete="address-line2" /></div>
+              <div class="campo"><label for="bairro">Bairro</label><input id="bairro" name="bairro" autocomplete="address-level3" required /><div class="erro-campo" data-erro="bairro"></div></div>
+              <div class="campo campo-cidade">
+                <div class="campo"><label for="cidade">Cidade</label><input id="cidade" name="cidade" autocomplete="address-level2" required /><div class="erro-campo" data-erro="cidade"></div></div>
+                <div class="campo"><label for="uf">UF</label><select id="uf" name="uf" autocomplete="address-level1" required><option value="">--</option></select><div class="erro-campo" data-erro="uf"></div></div>
+              </div>
+            </div>
+            <div class="fretes" data-fretes aria-live="polite">
+              <p class="ajuda">Digite o CEP para ver as opções de entrega.</p>
+            </div>
+          </section>
+
+          <section class="cartao etapa" aria-labelledby="etapa-pagamento">
+            <h2 id="etapa-pagamento"><span class="etapa-num">3</span> Pagamento</h2>
+            <p>Você vai para a página segura do <strong>Mercado Pago</strong> e escolhe lá: <strong>Pix</strong> ou <strong>cartão de crédito em até 4x sem juros</strong>.</p>
+            <label class="concordo"><input type="checkbox" id="confere" required /> <span>Conferi os nomes: as etiquetas serão impressas exatamente como digitei.</span></label>
+            <div class="erro-campo" data-erro="confere"></div>
+            <p class="aviso aviso-erro" data-erro-geral hidden role="alert"></p>
+            <button type="submit" class="botao botao-escuro botao-grande botao-bloco" data-pagar>Ir para o pagamento</button>
+            <p class="ajuda seguranca">🔒 Seus dados de pagamento são digitados só no Mercado Pago. Ao continuar, você concorda com a nossa <a href="/privacidade" target="_blank">política de privacidade</a> e de <a href="/trocas" target="_blank">trocas</a>.</p>
+          </section>
+        </form>
+
+        <aside class="resumo cartao" aria-labelledby="resumo-titulo">
+          <h2 id="resumo-titulo">Resumo do pedido</h2>
+          <div class="resumo-itens" data-resumo-itens></div>
+          <dl class="resumo-valores">
+            <div><dt>Produtos</dt><dd data-subtotal></dd></div>
+            <div><dt>Frete</dt><dd data-frete-valor>—</dd></div>
+            <div class="total"><dt>Total</dt><dd data-total></dd></div>
+          </dl>
+          <p class="ajuda" data-prazo></p>
+          <a class="botao-texto" href="/#personalizar">Adicionar outro kit</a>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer id="rodape"></footer>
+  <script type="module" src="/src/paginas/checkout.js"></script>
+</body>
+</html>
