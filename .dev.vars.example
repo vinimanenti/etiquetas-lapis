@@ -1,0 +1,20 @@
+# Copie para .dev.vars (não vai para o Git) e preencha para rodar localmente.
+SITE_URL=http://localhost:8788
+
+# Pagar.me — use a chave de TESTE (sk_test_...) enquanto testa.
+PAGARME_SECRET_KEY=sk_test_COLOQUE_AQUI
+# Usuário e senha que você cadastra no webhook do Pagar.me (Basic Auth).
+WEBHOOK_USER=pagarme
+WEBHOOK_PASS=troque-por-uma-senha-longa
+
+# Frenet — token do painel da Frenet.
+FRENET_TOKEN=COLOQUE_AQUI
+
+# Painel /admin
+ADMIN_PASSWORD=troque-esta-senha
+# Texto aleatório com 32+ caracteres (ex.: openssl rand -hex 32)
+SESSION_SECRET=troque-por-um-texto-aleatorio-bem-longo-aqui
+
+# Para testar sem as APIs reais, rode `npm run mock` e descomente:
+# FRENET_API_URL=http://localhost:8790
+# PAGARME_API_URL=http://localhost:8790/core/v5

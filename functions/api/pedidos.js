@@ -1,0 +1,41 @@
+// POST /api/pedidos — cria o pedido e devolve a URL do checkout do Pagar.me.
+// Preços vêm do catálogo e o frete é recotado aqui: nada de valor vem do navegador.
+import { calcularSubtotal, totalDeKits } from '../_lib/catalog.js';
+import { cotarFrete } from '../_lib/frenet.js';
+import { erro, json, lerJson, origemDoSite } from '../_lib/http.js';
+import { criarPedido, montarPedido } from '../_lib/pagarme.js';
+import { gravarPedido, marcarFalhaNaCriacao, vincularPagarme } from '../_lib/pedidos.js';
+import { validarPedido } from '../_lib/validation.js';
+
+export async function onRequestPost({ request, env }) {
+  if (!env.DB) return erro('Banco de dados não configurado.', 500);
+  const corpo = await lerJson(request);
+  const validacao = validarPedido(corpo);
+  if (!validacao.ok) return erro(validacao.erros[0], 400, { erros: validacao.erros });
+  const { itens, cliente, endereco, freteCodigo } = validacao.dados;
+
+  const subtotalCentavos = calcularSubtotal(itens);
+  let frete;
+  try {
+    const opcoes = await cotarFrete(env, { cepDestino: endereco.cep, subtotalCentavos, quantidade: totalDeKits(itens) });
+    frete = opcoes.find((opcao) => opcao.codigo === freteCodigo);
+  } catch (falha) {
+    console.error('pedidos: frete', falha?.message);
+    return erro('Não foi possível confirmar o frete agora. Tente de novo em instantes.', 502);
+  }
+  if (!frete) return erro('O valor do frete mudou. Escolha a entrega de novo.', 409, { refazerFrete: true });
+
+  const totalCentavos = subtotalCentavos + frete.precoCentavos;
+  const codigo = await gravarPedido(env.DB, { itens, cliente, endereco, frete, subtotalCentavos, totalCentavos });
+
+  try {
+    const corpoPagarme = montarPedido(env, { codigo, itens, cliente, endereco, frete, subtotalCentavos, totalCentavos }, { origem: origemDoSite(request, env) });
+    const criado = await criarPedido(env, corpoPagarme);
+    await vincularPagarme(env.DB, codigo, criado);
+    return json({ codigo, urlCheckout: criado.urlCheckout, totalCentavos }, 201);
+  } catch (falha) {
+    console.error('pedidos: pagarme', falha?.message, JSON.stringify(falha?.detalhes || '').slice(0, 800));
+    await marcarFalhaNaCriacao(env.DB, codigo).catch(() => {});
+    return erro('Não foi possível abrir o pagamento agora. Nenhum valor foi cobrado — tente de novo em instantes.', 502);
+  }
+}

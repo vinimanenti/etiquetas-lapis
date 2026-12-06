@@ -1,0 +1,20 @@
+# Cloudflare Pages — loja de etiquetas para lápis (escolar.printlabdtf.com.br)
+name = "etiquetas-lapis"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "etiquetas-lapis"
+# Troque pelo ID mostrado em: npx wrangler d1 create etiquetas-lapis
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Valores públicos (não secretos). Os segredos vão no painel da Cloudflare ou em .dev.vars (local).
+[vars]
+SITE_URL = "https://escolar.printlabdtf.com.br"
+ORIGEM_CEP = "17400000"
+PACOTE_PESO_KG = "0.05"
+PACOTE_ALTURA_CM = "2"
+PACOTE_LARGURA_CM = "16"
+PACOTE_COMPRIMENTO_CM = "23"
