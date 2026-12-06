@@ -7,7 +7,7 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "etiquetas-lapis"
 # Troque pelo ID mostrado em: npx wrangler d1 create etiquetas-lapis
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "2d7fcb97-fd3e-492a-bf07-aec7165d2601"
 migrations_dir = "migrations"
 
 # Valores públicos (não secretos). Os segredos vão no painel da Cloudflare ou em .dev.vars (local).
