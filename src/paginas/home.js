@@ -3,6 +3,7 @@ import '../styles/home.css';
 import { FONTES, LIMITES, VARIACOES, buscarVariacao, etiquetasPorNome, formatarBRL } from '../../functions/_lib/catalog.js';
 import { validarNomeEtiqueta } from '../../functions/_lib/validation.js';
 import { FOTOS, PROVA_SOCIAL, linkWhatsApp } from '../config.js';
+import { AVALIACOES, LINK_AVALIACOES_SHOPEE, fotoGrande, fotoPequena } from '../avaliacoes.js';
 import * as carrinho from '../lib/carrinho.js';
 import { montarTopo, montarRodape, abrirGaveta } from '../lib/comum.js';
 import { $, $$, el, anunciar } from '../lib/dom.js';
@@ -154,12 +155,45 @@ function montarHeroi() {
   });
 }
 
+// Fotos reais de clientes (das avaliações); sem avaliações com foto, usa as fotos do anúncio.
 function montarGaleria() {
-  $('[data-galeria]').replaceChildren(...FOTOS.galeria.map((src, i) => el('figure', {},
-    el('img', { src, alt: `Foto ${i + 1} do kit de etiquetas para lápis`, loading: 'lazy', width: 600, height: 600 }))));
+  const deClientes = AVALIACOES.flatMap((a) => (a.fotos || []).slice(0, 2).map((id) => ({ id, nome: a.nome, variacao: a.variacao })));
+  const figuras = deClientes.length
+    ? deClientes.map((f) => el('figure', {},
+        el('img', { src: fotoGrande(f.id), alt: `Etiquetas ${f.variacao || ''} aplicadas, foto de cliente`, loading: 'lazy', width: 600, height: 600 }),
+        el('figcaption', {}, `${f.variacao || 'Cliente'} · foto de ${f.nome}`)))
+    : FOTOS.galeria.map((src, i) => el('figure', {}, el('img', { src, alt: `Foto ${i + 1} do kit de etiquetas para lápis`, loading: 'lazy', width: 600, height: 600 })));
+  $('[data-galeria]').replaceChildren(...figuras);
+}
+
+function montarAvaliacoes() {
+  const lista = AVALIACOES.filter((a) => a && typeof a.texto === 'string' && a.texto.trim());
+  if (!lista.length) return;
+  $('#avaliacoes').hidden = false;
+  $('[data-resumo-avaliacoes]').textContent = `Nota ${PROVA_SOCIAL.nota} de 5 em ${PROVA_SOCIAL.avaliacoes} avaliações e ${PROVA_SOCIAL.vendidos} kits vendidos.`;
+  const link = $('[data-link-avaliacoes]');
+  link.href = LINK_AVALIACOES_SHOPEE;
+  const mes = (data) => {
+    const m = /^(\d{4})-(\d{2})/.exec(String(data || ''));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '';
+  };
+  $('[data-avaliacoes]').replaceChildren(...lista.map((a) => {
+    const estrelas = Math.max(1, Math.min(5, Math.round(Number(a.estrelas) || 5)));
+    return el('figure', { class: 'cartao avaliacao' },
+      el('div', { class: 'estrelas', 'aria-label': `${estrelas} de 5 estrelas` }, '★'.repeat(estrelas) + '☆'.repeat(5 - estrelas)),
+      el('blockquote', {}, a.texto.trim()),
+      Array.isArray(a.fotos) && a.fotos.length ? el('div', { class: 'avaliacao-fotos' }, a.fotos.slice(0, 4).map((id, i) =>
+        el('a', { href: fotoGrande(id), target: '_blank', rel: 'noopener', 'aria-label': `Abrir foto ${i + 1} de ${a.nome || 'cliente'}` },
+          el('img', { src: fotoPequena(id), alt: `Foto do cliente ${a.nome || ''} com as etiquetas`, loading: 'lazy', width: 120, height: 120 })))) : null,
+      el('figcaption', {},
+        el('strong', {}, a.nome || 'Cliente da Shopee'),
+        el('span', {}, [a.variacao, mes(a.data)].filter(Boolean).join(' · ')),
+        el('span', { class: 'selo-shopee' }, 'Compra verificada na Shopee')));
+  }));
 }
 
 montarModelos();
+montarAvaliacoes();
 montarOpcoes();
 montarNomes();
 montarGaleria();

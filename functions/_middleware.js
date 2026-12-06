@@ -21,7 +21,7 @@ export async function onRequest({ request, env, next }) {
 
   if (ehApi) {
     // Só o próprio site chama a API: requisições que alteram dados vindas de outra origem são recusadas.
-    // (O webhook do Pagar.me não manda Origin e é autenticado à parte.)
+    // (O webhook do Mercado Pago não manda Origin e é autenticado à parte.)
     const metodoSeguro = request.method === 'GET' || request.method === 'HEAD';
     const origem = request.headers.get('Origin');
     if (!metodoSeguro && origem && origem !== url.origin && !url.pathname.startsWith('/api/webhooks/')) {

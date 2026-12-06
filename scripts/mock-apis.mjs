@@ -1,22 +1,47 @@
-// Simulador local da Frenet e do Pagar.me, para testar a loja sem chaves reais.
-// Uso: npm run mock  (porta 8790) e, no .dev.vars, FRENET_API_URL / PAGARME_API_URL apontando para cá.
+// Simulador local da Frenet e do Mercado Pago, para testar a loja sem chaves reais.
+// Uso: npm run mock  (porta 8790) e, no .dev.vars, FRENET_API_URL / MP_API_URL apontando para cá.
 import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const PORTA = Number(process.env.PORTA_MOCK || 8790);
-const SITE = process.env.SITE_URL || 'http://localhost:8788';
-const WEBHOOK = { user: process.env.WEBHOOK_USER || 'pagarme', pass: process.env.WEBHOOK_PASS || 'troque-por-uma-senha-longa' };
-const pedidos = new Map();
+// Lê SITE_URL e MP_WEBHOOK_SECRET do .dev.vars, para assinar os avisos igual ao Mercado Pago.
+const vars = {};
+try {
+  for (const linha of fs.readFileSync('.dev.vars', 'utf8').split(/\r?\n/)) {
+    const m = linha.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
+    if (m) vars[m[1]] = m[2];
+  }
+} catch { /* sem .dev.vars */ }
+const SITE = process.env.SITE_URL || vars.SITE_URL || 'http://localhost:8788';
+const SEGREDO = process.env.MP_WEBHOOK_SECRET || vars.MP_WEBHOOK_SECRET || 'segredo-de-teste';
+
+const preferencias = new Map();
+const pagamentos = new Map();
 let seq = 1;
 
 const lerCorpo = (req) => new Promise((ok) => { let d = ''; req.on('data', (c) => { d += c; }); req.on('end', () => { try { ok(JSON.parse(d || '{}')); } catch { ok({}); } }); });
 const enviar = (res, status, dados, tipo = 'application/json') => { res.writeHead(status, { 'Content-Type': tipo }); res.end(tipo === 'application/json' ? JSON.stringify(dados) : dados); };
 
-async function avisarSite(pedido, tipo) {
-  const corpo = { id: `hook_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, type: tipo, data: { id: pedido.id, code: pedido.code, status: pedido.status } };
+async function avisarSite(pagamento) {
+  const ts = String(Math.floor(Date.now() / 1000));
+  const requisicao = crypto.randomUUID();
+  const v1 = crypto.createHmac('sha256', SEGREDO).update(`id:${pagamento.id};request-id:${requisicao};ts:${ts};`).digest('hex');
   try {
-    const r = await fetch(`${SITE}/api/webhooks/pagarme`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(`${WEBHOOK.user}:${WEBHOOK.pass}`).toString('base64') }, body: JSON.stringify(corpo) });
-    console.log(`[mock] webhook ${tipo} → ${r.status}`);
-  } catch (e) { console.log('[mock] webhook falhou', e.message); }
+    const r = await fetch(`${SITE}/api/webhooks/mercadopago?data.id=${pagamento.id}&type=payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': requisicao },
+      body: JSON.stringify({ action: 'payment.updated', type: 'payment', data: { id: String(pagamento.id) } }),
+    });
+    console.log(`[mock] aviso de pagamento ${pagamento.id} (${pagamento.status}) → ${r.status}`);
+  } catch (e) { console.log('[mock] aviso falhou', e.message); }
+}
+
+function novoPagamento(pref, status, tipo) {
+  const total = pref.items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+  const pagamento = { id: 100000 + seq++, status, external_reference: pref.external_reference, transaction_amount: Number(total.toFixed(2)), payment_type_id: tipo };
+  pagamentos.set(pagamento.id, pagamento);
+  return pagamento;
 }
 
 http.createServer(async (req, res) => {
@@ -30,37 +55,39 @@ http.createServer(async (req, res) => {
       { ServiceCode: 'JAD', ServiceDescription: 'Jadlog .Package', Carrier: 'Jadlog', ShippingPrice: '0', DeliveryTime: '0', Error: true, Msg: 'indisponível' },
     ] });
   }
-  if (req.method === 'POST' && url.pathname === '/core/v5/orders') {
+  if (req.method === 'POST' && url.pathname === '/checkout/preferences') {
     const corpo = await lerCorpo(req);
-    const id = `or_mock${String(seq++).padStart(6, '0')}`;
-    const total = corpo.payments?.[0]?.amount || 0;
-    const pedido = { id, code: corpo.code, amount: total, status: 'pending', charges: [], success: corpo.payments?.[0]?.checkout?.success_url };
-    pedidos.set(id, pedido);
-    console.log(`[mock] pedido ${id} (${corpo.code}) R$ ${(total / 100).toFixed(2)} · frete ${corpo.shipping?.amount}`);
-    return enviar(res, 200, { ...pedido, checkouts: [{ id: `chk_${id}`, payment_url: `http://localhost:${PORTA}/pagar/${id}` }] });
+    const id = `pref-mock-${seq++}`;
+    preferencias.set(id, corpo);
+    const total = corpo.items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+    console.log(`[mock] preferência ${id} (${corpo.external_reference}) R$ ${total.toFixed(2)} · ${corpo.items.length} itens`);
+    return enviar(res, 201, { id, init_point: `http://localhost:${PORTA}/pagar/${id}`, sandbox_init_point: `http://localhost:${PORTA}/pagar/${id}` });
   }
-  const consulta = url.pathname.match(/^\/core\/v5\/orders\/([\w-]+)$/);
+  if (req.method === 'GET' && url.pathname === '/v1/payments/search') {
+    const ref = url.searchParams.get('external_reference');
+    return enviar(res, 200, { results: [...pagamentos.values()].filter((p) => p.external_reference === ref).reverse() });
+  }
+  const consulta = url.pathname.match(/^\/v1\/payments\/(\d+)$/);
   if (req.method === 'GET' && consulta) {
-    const pedido = pedidos.get(consulta[1]);
-    return pedido ? enviar(res, 200, pedido) : enviar(res, 404, { message: 'not found' });
+    const pagamento = pagamentos.get(Number(consulta[1]));
+    return pagamento ? enviar(res, 200, pagamento) : enviar(res, 404, { message: 'not found' });
   }
-  const pagar = url.pathname.match(/^\/pagar\/([\w-]+)(\/(pago|falhou))?$/);
+  const pagar = url.pathname.match(/^\/pagar\/([\w-]+)(\/(pago|recusado))?$/);
   if (pagar) {
-    const pedido = pedidos.get(pagar[1]);
-    if (!pedido) return enviar(res, 404, 'pedido não encontrado', 'text/plain; charset=utf-8');
-    if (pagar[3] === 'pago') {
-      pedido.status = 'paid';
-      pedido.charges = [{ id: `ch_${pedido.id}`, status: 'paid', amount: pedido.amount, paid_amount: pedido.amount, payment_method: 'pix' }];
-      await avisarSite(pedido, 'order.paid');
-      res.writeHead(302, { Location: pedido.success }); return res.end();
+    const pref = preferencias.get(pagar[1]);
+    if (!pref) return enviar(res, 404, 'preferência não encontrada', 'text/plain; charset=utf-8');
+    if (pagar[3]) {
+      const aprovado = pagar[3] === 'pago';
+      const pagamento = novoPagamento(pref, aprovado ? 'approved' : 'rejected', aprovado ? 'bank_transfer' : 'credit_card');
+      await avisarSite(pagamento);
+      const volta = new URL(aprovado ? pref.back_urls.success : pref.back_urls.failure);
+      volta.searchParams.set('collection_status', pagamento.status);
+      volta.searchParams.set('payment_id', String(pagamento.id));
+      volta.searchParams.set('external_reference', pref.external_reference);
+      res.writeHead(302, { Location: volta.toString() }); return res.end();
     }
-    if (pagar[3] === 'falhou') {
-      pedido.status = 'failed';
-      pedido.charges = [{ id: `ch_${pedido.id}`, status: 'failed', amount: pedido.amount, payment_method: 'credit_card' }];
-      await avisarSite(pedido, 'order.payment_failed');
-      res.writeHead(302, { Location: pedido.success }); return res.end();
-    }
-    return enviar(res, 200, `<!doctype html><meta charset="utf-8"><title>Pagar.me (simulado)</title><body style="font-family:sans-serif;max-width:480px;margin:60px auto"><h1>Checkout simulado</h1><p>Pedido ${pedido.code} — R$ ${(pedido.amount / 100).toFixed(2).replace('.', ',')}</p><p><a href="/pagar/${pedido.id}/pago">Simular pagamento aprovado (Pix)</a></p><p><a href="/pagar/${pedido.id}/falhou">Simular cartão recusado</a></p></body>`, 'text/html; charset=utf-8');
+    const total = pref.items.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+    return enviar(res, 200, `<!doctype html><meta charset="utf-8"><title>Mercado Pago (simulado)</title><body style="font-family:sans-serif;max-width:480px;margin:60px auto"><h1>Checkout simulado</h1><p>Pedido ${pref.external_reference} — R$ ${total.toFixed(2).replace('.', ',')}</p><ul>${pref.items.map((i) => `<li>${i.quantity}× ${i.title}</li>`).join('')}</ul><p><a href="/pagar/${pagar[1]}/pago">Simular pagamento aprovado (Pix)</a></p><p><a href="/pagar/${pagar[1]}/recusado">Simular cartão recusado</a></p></body>`, 'text/html; charset=utf-8');
   }
   enviar(res, 404, { message: 'rota não simulada' });
-}).listen(PORTA, () => console.log(`[mock] Frenet + Pagar.me simulados em http://localhost:${PORTA}`));
+}).listen(PORTA, () => console.log(`[mock] Frenet + Mercado Pago simulados em http://localhost:${PORTA}`));

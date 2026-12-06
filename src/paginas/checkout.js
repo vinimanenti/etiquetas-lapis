@@ -1,4 +1,4 @@
-// Checkout: dados, endereço (ViaCEP), frete (Frenet via /api/frete) e criação do pedido no Pagar.me.
+// Checkout: dados, endereço (ViaCEP), frete (Frenet via /api/frete) e criação do pagamento no Mercado Pago.
 import '../styles/checkout.css';
 import { etiquetasPorNome, formatarBRL } from '../../functions/_lib/catalog.js';
 import { UFS, soDigitos, validarCliente, validarEndereco } from '../../functions/_lib/validation.js';

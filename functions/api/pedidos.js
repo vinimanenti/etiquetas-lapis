@@ -1,10 +1,10 @@
-// POST /api/pedidos — cria o pedido e devolve a URL do checkout do Pagar.me.
+// POST /api/pedidos — cria o pedido e devolve o link de pagamento do Mercado Pago.
 // Preços vêm do catálogo e o frete é recotado aqui: nada de valor vem do navegador.
 import { calcularSubtotal, totalDeKits } from '../_lib/catalog.js';
 import { cotarFrete } from '../_lib/frenet.js';
 import { erro, json, lerJson, origemDoSite } from '../_lib/http.js';
-import { criarPedido, montarPedido } from '../_lib/pagarme.js';
-import { gravarPedido, marcarFalhaNaCriacao, vincularPagarme } from '../_lib/pedidos.js';
+import { criarPreferencia, montarPreferencia } from '../_lib/mercadopago.js';
+import { gravarPedido, marcarFalhaNaCriacao, vincularPagamento } from '../_lib/pedidos.js';
 import { validarPedido } from '../_lib/validation.js';
 
 export async function onRequestPost({ request, env }) {
@@ -29,12 +29,12 @@ export async function onRequestPost({ request, env }) {
   const codigo = await gravarPedido(env.DB, { itens, cliente, endereco, frete, subtotalCentavos, totalCentavos });
 
   try {
-    const corpoPagarme = montarPedido(env, { codigo, itens, cliente, endereco, frete, subtotalCentavos, totalCentavos }, { origem: origemDoSite(request, env) });
-    const criado = await criarPedido(env, corpoPagarme);
-    await vincularPagarme(env.DB, codigo, criado);
+    const preferencia = montarPreferencia(env, { codigo, itens, cliente, endereco, frete, subtotalCentavos, totalCentavos }, { origem: origemDoSite(request, env) });
+    const criado = await criarPreferencia(env, preferencia);
+    await vincularPagamento(env.DB, codigo, criado);
     return json({ codigo, urlCheckout: criado.urlCheckout, totalCentavos }, 201);
   } catch (falha) {
-    console.error('pedidos: pagarme', falha?.message, JSON.stringify(falha?.detalhes || '').slice(0, 800));
+    console.error('pedidos: mercadopago', falha?.message, JSON.stringify(falha?.detalhes || '').slice(0, 800));
     await marcarFalhaNaCriacao(env.DB, codigo).catch(() => {});
     return erro('Não foi possível abrir o pagamento agora. Nenhum valor foi cobrado — tente de novo em instantes.', 502);
   }

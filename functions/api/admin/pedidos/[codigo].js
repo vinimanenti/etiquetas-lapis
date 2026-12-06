@@ -2,7 +2,7 @@
 // POST /api/admin/pedidos/:codigo — { acao: 'producao' | 'enviado' | 'sincronizar', rastreio? }
 import { codigoValido } from '../../../_lib/codigo.js';
 import { erro, json, lerJson } from '../../../_lib/http.js';
-import { ROTULOS_STATUS, buscarPorCodigo, kitsDoPedido, marcarEmProducao, marcarEnviado, sincronizarComPagarme } from '../../../_lib/pedidos.js';
+import { ROTULOS_STATUS, buscarPorCodigo, kitsDoPedido, marcarEmProducao, marcarEnviado, sincronizarComPagamento } from '../../../_lib/pedidos.js';
 
 async function carregar(env, params) {
   const codigo = String(params.codigo || '').toUpperCase();
@@ -33,7 +33,7 @@ export async function onRequestPost({ params, env, request }) {
     if (!/^[A-Z0-9-]{4,40}$/.test(rastreio)) return erro('Informe um código de rastreio válido.');
     if (!(await marcarEnviado(env.DB, pedido.codigo, rastreio))) return erro('Só pedidos pagos ou em produção podem ser marcados como enviados.', 409);
   } else if (acao === 'sincronizar') {
-    try { await sincronizarComPagarme(env, pedido); } catch (falha) { return erro(`Não foi possível consultar o Pagar.me: ${falha?.message}`, 502); }
+    try { await sincronizarComPagamento(env, pedido); } catch (falha) { return erro(`Não foi possível consultar o Mercado Pago: ${falha?.message}`, 502); }
   } else {
     return erro('Ação inválida.');
   }

@@ -1,4 +1,4 @@
-// /obrigado (volta do Pagar.me) e /pedido (acompanhar pelo código).
+// /obrigado (volta do Mercado Pago) e /pedido (acompanhar pelo código).
 import '../styles/acompanhar.css';
 import { formatarBRL } from '../../functions/_lib/catalog.js';
 import { codigoValido } from '../../functions/_lib/codigo.js';
@@ -53,7 +53,7 @@ function linhaDoTempo(status) {
 function mensagemPrincipal(p) {
   switch (p.status) {
     case 'aguardando_pagamento': return modo === 'obrigado'
-      ? ['Estamos aguardando a confirmação do pagamento', 'Pix costuma confirmar em segundos; boleto, em até 3 dias úteis. Esta página se atualiza sozinha.']
+      ? ['Estamos aguardando a confirmação do pagamento', 'Pix costuma confirmar em segundos e cartão em poucos minutos. Esta página se atualiza sozinha.']
       : ['Aguardando pagamento', 'Assim que o pagamento for confirmado, o pedido entra em produção.'];
     case 'pago': return [`Pagamento confirmado${p.primeiroNome ? `, ${p.primeiroNome}` : ''}! 🎉`, 'Seu pedido já está na fila de produção. Em até 3 dias úteis ele sai daqui.'];
     case 'em_producao': return ['Suas etiquetas estão sendo produzidas', 'Estamos imprimindo e cortando o seu kit.'];
@@ -75,8 +75,8 @@ function desenhar(p) {
     texto ? el('p', { class: 'status-texto' }, texto) : null,
     ['aguardando_pagamento', 'pago', 'em_producao', 'enviado'].includes(p.status) ? linhaDoTempo(p.status) : null,
     p.status === 'enviado' && p.rastreio ? el('a', { class: 'botao', href: `https://rastreamento.correios.com.br/app/index.php?objetos=${encodeURIComponent(p.rastreio)}`, target: '_blank', rel: 'noopener' }, 'Rastrear entrega') : null,
-    p.urlCheckout ? el('a', { class: 'botao botao-claro', href: p.urlCheckout }, 'Voltar para o pagamento') : null,
-    p.status === 'pagamento_falhou' || p.status === 'cancelado' ? el('a', { class: 'botao', href: '/checkout' }, 'Tentar de novo') : null);
+    p.urlCheckout ? el('a', { class: p.status === 'pagamento_falhou' ? 'botao' : 'botao botao-claro', href: p.urlCheckout }, p.status === 'pagamento_falhou' ? 'Tentar pagar de novo' : 'Voltar para o pagamento') : null,
+    p.status === 'cancelado' ? el('a', { class: 'botao', href: '/checkout' }, 'Fazer o pedido de novo') : null);
   const kits = el('div', { class: 'cartao detalhes' },
     el('h2', {}, 'Itens do pedido'),
     ...p.kits.map((k) => el('div', { class: 'kit-linha' },

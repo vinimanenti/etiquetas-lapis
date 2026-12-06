@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
   codigo TEXT NOT NULL UNIQUE,               -- ex.: EL7K2M9QXA (também vai no Code 128 da cartela)
   -- aguardando_pagamento | pago | em_producao | enviado | pagamento_falhou | cancelado | reembolsado
   status TEXT NOT NULL DEFAULT 'aguardando_pagamento',
-  -- situação informada pelo Pagar.me: pending | paid | failed | canceled | refunded | divergente
+  -- situação apurada no Mercado Pago: pending | paid | failed | canceled | refunded | divergente
   pagamento_status TEXT NOT NULL DEFAULT 'pending',
   pagamento_metodo TEXT,
 
@@ -31,20 +31,19 @@ CREATE TABLE IF NOT EXISTS pedidos (
   subtotal_centavos INTEGER NOT NULL,
   total_centavos INTEGER NOT NULL,
 
-  pagarme_order_id TEXT,
-  pagarme_checkout_url TEXT,
+  pagamento_ref TEXT,                        -- id da preferência do Checkout Pro (Mercado Pago)
+  checkout_url TEXT,                         -- link de pagamento do Mercado Pago
   rastreio TEXT,
 
   criado_em TEXT NOT NULL,
   atualizado_em TEXT NOT NULL,
-  verificado_em TEXT,                        -- última reconsulta ao Pagar.me
+  verificado_em TEXT,                        -- última reconsulta ao Mercado Pago
   pago_em TEXT,
   producao_em TEXT,
   enviado_em TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_pedidos_status ON pedidos (status, criado_em);
-CREATE INDEX IF NOT EXISTS idx_pedidos_pagarme ON pedidos (pagarme_order_id);
 
 -- Um registro por linha do carrinho (um kit com sua variação, fonte e nomes).
 CREATE TABLE IF NOT EXISTS pedido_kits (
@@ -62,14 +61,6 @@ CREATE TABLE IF NOT EXISTS pedido_kits (
 );
 
 CREATE INDEX IF NOT EXISTS idx_kits_pedido ON pedido_kits (pedido_id, posicao);
-
--- Eventos de webhook já processados (idempotência).
-CREATE TABLE IF NOT EXISTS webhook_eventos (
-  id TEXT PRIMARY KEY,
-  tipo TEXT NOT NULL,
-  pedido_codigo TEXT,
-  recebido_em TEXT NOT NULL
-);
 
 -- Contadores do rate limit por IP (janela fixa).
 CREATE TABLE IF NOT EXISTS limites (

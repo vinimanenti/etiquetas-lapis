@@ -1,7 +1,7 @@
 // Acesso ao D1 e regras de transição de status dos pedidos.
 import { buscarVariacao } from './catalog.js';
 import { gerarCodigo } from './codigo.js';
-import { obterPedido, situacaoDoPagamento } from './pagarme.js';
+import { pagamentosDoPedido, situacaoDosPagamentos } from './mercadopago.js';
 
 export const STATUS = ['aguardando_pagamento', 'pago', 'em_producao', 'enviado', 'pagamento_falhou', 'cancelado', 'reembolsado'];
 
@@ -54,8 +54,8 @@ export async function gravarPedido(db, { itens, cliente, endereco, frete, subtot
   throw new Error('Não foi possível gerar um código de pedido único.');
 }
 
-export async function vincularPagarme(db, codigo, { id, urlCheckout }) {
-  await db.prepare('UPDATE pedidos SET pagarme_order_id = ?2, pagarme_checkout_url = ?3, atualizado_em = ?4 WHERE codigo = ?1')
+export async function vincularPagamento(db, codigo, { id, urlCheckout }) {
+  await db.prepare('UPDATE pedidos SET pagamento_ref = ?2, checkout_url = ?3, atualizado_em = ?4 WHERE codigo = ?1')
     .bind(codigo, id, urlCheckout, agoraIso()).run();
 }
 
@@ -68,17 +68,13 @@ export function buscarPorCodigo(db, codigo) {
   return db.prepare('SELECT * FROM pedidos WHERE codigo = ?1').bind(codigo).first();
 }
 
-export function buscarPorPagarmeId(db, id) {
-  return db.prepare('SELECT * FROM pedidos WHERE pagarme_order_id = ?1').bind(id).first();
-}
-
 export async function kitsDoPedido(db, pedidoId) {
   const { results } = await db.prepare('SELECT * FROM pedido_kits WHERE pedido_id = ?1 ORDER BY posicao').bind(pedidoId).all();
   return results || [];
 }
 
 /**
- * Aplica no banco a situação apurada na API do Pagar.me.
+ * Aplica no banco a situação apurada na API do Mercado Pago.
  * Cada UPDATE só vale a partir dos status permitidos, então repetir o mesmo evento não muda nada (idempotente).
  * Devolve true se alguma linha mudou.
  */
@@ -119,17 +115,13 @@ export async function aplicarSituacao(db, pedido, { situacao, metodo }) {
 }
 
 /**
- * Reconsulta o pedido NA API do Pagar.me e atualiza o banco.
+ * Reconsulta os pagamentos do pedido NA API do Mercado Pago e atualiza o banco.
  * É o único caminho que marca um pedido como pago — o corpo do webhook nunca é usado para isso.
  */
-export async function sincronizarComPagarme(env, pedido) {
-  if (!pedido?.pagarme_order_id) return { situacao: 'pending', mudou: false };
-  const remoto = await obterPedido(env, pedido.pagarme_order_id);
-  // O pedido devolvido precisa ser exatamente o nosso.
-  if (String(remoto.id) !== String(pedido.pagarme_order_id) || (remoto.code && remoto.code !== pedido.codigo)) {
-    throw new Error('Pedido do Pagar.me não corresponde ao pedido da loja.');
-  }
-  const resultado = situacaoDoPagamento(remoto, pedido.total_centavos);
+export async function sincronizarComPagamento(env, pedido) {
+  if (!pedido?.pagamento_ref) return { situacao: 'pending', mudou: false };
+  const pagamentos = await pagamentosDoPedido(env, pedido.codigo);
+  const resultado = situacaoDosPagamentos(pagamentos, pedido.total_centavos);
   const mudou = await aplicarSituacao(env.DB, pedido, resultado);
   return { ...resultado, mudou };
 }

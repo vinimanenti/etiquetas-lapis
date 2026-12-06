@@ -10,7 +10,7 @@ const raiz = $('[data-painel]');
 const estado = { status: 'pago', pedidos: [], contagem: {}, rotulos: {}, selecionados: new Set(), aberto: null };
 const ORDEM = ['pago', 'em_producao', 'aguardando_pagamento', 'enviado', 'pagamento_falhou', 'cancelado', 'reembolsado'];
 const data = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const METODOS = { pix: 'Pix', credit_card: 'Cartão', boleto: 'Boleto' };
+const METODOS = { pix: 'Pix', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', boleto: 'Boleto', account_money: 'Saldo Mercado Pago' };
 
 /* ---------- Login ---------- */
 function telaLogin(mensagem = '') {
@@ -134,7 +134,7 @@ function desenharDetalhe({ pedido: p, kits }) {
     el('div', { class: 'detalhe-topo' },
       el('div', {}, el('span', { class: 'ajuda' }, 'Pedido'), el('h2', {}, p.codigo)),
       el('button', { type: 'button', class: 'fechar', 'aria-label': 'Fechar detalhe', onclick: () => { estado.aberto = null; caixa.hidden = true; $$('tbody tr').forEach((tr) => tr.classList.remove('aberta')); } }, '×')),
-    el('p', {}, el('span', { class: `tag tag-${p.status}` }, p.rotulo), ' ', p.pagamento_status === 'divergente' ? el('span', { class: 'tag-alerta' }, 'valor pago diferente do total — confira no Pagar.me') : null),
+    el('p', {}, el('span', { class: `tag tag-${p.status}` }, p.rotulo), ' ', p.pagamento_status === 'divergente' ? el('span', { class: 'tag-alerta' }, 'valor pago diferente do total — confira no Mercado Pago') : null),
     el('h3', {}, 'Etiquetas'),
     ...kits.map((k) => el('div', { class: 'kit' },
       el('strong', {}, `${k.quantidade}× ${k.variacao_nome} · fonte ${k.fonte === 'bastao' ? 'Bastão (Bebas)' : 'Cursiva (Cookie)'}`),
@@ -146,14 +146,14 @@ function desenharDetalhe({ pedido: p, kits }) {
       `${p.frete_servico}${p.frete_transportadora ? ` (${p.frete_transportadora})` : ''} · ${formatarBRL(p.frete_centavos)} · até ${p.frete_prazo_dias} dias úteis`),
     el('h3', {}, 'Valores'),
     el('p', {}, `Produtos ${formatarBRL(p.subtotal_centavos)} + frete ${formatarBRL(p.frete_centavos)} = `, el('strong', {}, formatarBRL(p.total_centavos)), el('br'),
-      `Pagamento: ${METODOS[p.pagamento_metodo] || '—'} · Pagar.me ${p.pagarme_order_id || '—'}`),
+      `Pagamento: ${METODOS[p.pagamento_metodo] || '—'} · Mercado Pago (preferência ${p.pagamento_ref || '—'})`),
     el('p', { class: 'ajuda' }, `Criado ${data(p.criado_em)} · Pago ${data(p.pago_em)} · Produção ${data(p.producao_em)} · Enviado ${data(p.enviado_em)}`),
     el('div', { class: 'detalhe-acoes' },
       p.status === 'pago' ? el('button', { type: 'button', class: 'botao', onclick: () => acao({ acao: 'producao' }, 'Pedido em produção.') }, 'Marcar em produção') : null,
       ['pago', 'em_producao', 'enviado'].includes(p.status) ? el('div', { class: 'linha-rastreio' }, rastreio,
         el('button', { type: 'button', class: 'botao botao-escuro', onclick: () => acao({ acao: 'enviado', rastreio: rastreio.value }, 'Pedido marcado como enviado.') }, p.status === 'enviado' ? 'Atualizar rastreio' : 'Marcar enviado')) : null,
       ['aguardando_pagamento', 'pagamento_falhou'].includes(p.status) || p.pagamento_status === 'divergente'
-        ? el('button', { type: 'button', class: 'botao botao-claro', onclick: () => acao({ acao: 'sincronizar' }, 'Situação consultada no Pagar.me.') }, 'Consultar Pagar.me') : null,
+        ? el('button', { type: 'button', class: 'botao botao-claro', onclick: () => acao({ acao: 'sincronizar' }, 'Situação consultada no Mercado Pago.') }, 'Consultar Mercado Pago') : null,
       el('a', { class: 'botao-texto', href: `/api/admin/exportar?codigos=${p.codigo}`, download: '' }, 'CSV deste pedido'))));
 }
 

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cotarFrete, interpretarCotacao, montarCorpoCotacao } from '../functions/_lib/frenet.js';
-import { criarPedido, montarPedido, situacaoDoPagamento } from '../functions/_lib/pagarme.js';
-import { autenticarWebhook, interpretarEvento } from '../functions/_lib/webhook.js';
+import { criarPreferencia, montarPreferencia, pagamentosDoPedido, situacaoDosPagamentos } from '../functions/_lib/mercadopago.js';
+import { autenticarAviso, hmacHex, interpretarAviso, montarManifest } from '../functions/_lib/webhook.js';
 import { criarSessao, verificarSessao } from '../functions/_lib/sessao.js';
 import { celulaCsv, gerarCsvLapis } from '../functions/_lib/csv.js';
 
 afterEach(() => vi.unstubAllGlobals());
-const env = { ORIGEM_CEP: '17400-000', FRENET_TOKEN: 'tok', PAGARME_SECRET_KEY: 'sk_test_x', SITE_URL: 'https://escolar.printlabdtf.com.br', WEBHOOK_USER: 'pg', WEBHOOK_PASS: 'segredo-longo', SESSION_SECRET: 'x'.repeat(32) };
+const env = { ORIGEM_CEP: '17400-000', FRENET_TOKEN: 'tok', MP_ACCESS_TOKEN: 'TEST-123', SITE_URL: 'https://escolar.printlabdtf.com.br', MP_WEBHOOK_SECRET: 'segredo-mp', SESSION_SECRET: 'x'.repeat(32) };
 
 describe('Frenet', () => {
   it('monta o corpo da cotação com o pacote por kit', () => {
@@ -33,55 +33,71 @@ describe('Frenet', () => {
   });
 });
 
-describe('Pagar.me', () => {
+describe('Mercado Pago', () => {
   const pedido = {
     codigo: 'ELABCDEFGH',
-    itens: [{ variacao: 'vinil-branco', fonte: 'cursiva', nomes: ['Ana'], quantidade: 2 }],
-    cliente: { nome: 'Maria Souza', email: 'm@e.com', cpf: '52998224725', telefone: '14998123456' },
+    itens: [{ variacao: 'vinil-branco', fonte: 'cursiva', nomes: ['Ana', 'Bia'], quantidade: 2 }],
+    cliente: { nome: 'Maria Souza Lima', email: 'm@e.com', cpf: '52998224725', telefone: '14998123456' },
     endereco: { cep: '17400000', logradouro: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Garça', uf: 'SP' },
     frete: { servico: 'PAC', transportadora: 'Correios', precoCentavos: 1500 },
     subtotalCentavos: 4980, totalCentavos: 6480,
   };
-  it('monta o pedido de checkout com valores do servidor', () => {
-    const corpo = montarPedido(env, pedido);
-    expect(corpo.code).toBe('ELABCDEFGH');
-    expect(corpo.items).toEqual([expect.objectContaining({ amount: 2490, quantity: 2 })]);
-    expect(corpo.shipping.amount).toBe(1500);
-    const pagamento = corpo.payments[0];
-    expect(pagamento.amount).toBe(6480);
-    expect(pagamento.checkout.accepted_payment_methods).toEqual(['credit_card', 'pix', 'boleto']);
-    expect(pagamento.checkout.success_url).toBe('https://escolar.printlabdtf.com.br/obrigado?pedido=ELABCDEFGH');
-    expect(pagamento.checkout.credit_card.installments.length).toBe(4);
+  it('monta a preferência com valores do servidor e o frete como item', () => {
+    const corpo = montarPreferencia(env, pedido);
+    expect(corpo.external_reference).toBe('ELABCDEFGH');
+    expect(corpo.items.map((i) => [i.quantity, i.unit_price])).toEqual([[2, 24.9], [1, 15]]);
+    const total = corpo.items.reduce((s, i) => s + Math.round(i.unit_price * 100) * i.quantity, 0);
+    expect(total).toBe(6480);
+    expect(corpo.payer).toMatchObject({ name: 'Maria', surname: 'Souza Lima', identification: { type: 'CPF', number: '52998224725' } });
+    expect(corpo.back_urls.success).toBe('https://escolar.printlabdtf.com.br/obrigado?pedido=ELABCDEFGH');
+    expect(corpo.notification_url).toBe('https://escolar.printlabdtf.com.br/api/webhooks/mercadopago');
+    expect(corpo.payment_methods.installments).toBe(4);
+    expect(corpo.payment_methods.excluded_payment_types).toEqual([{ id: 'ticket' }, { id: 'atm' }]);
+    expect(montarPreferencia({ ...env, SITE_URL: 'http://localhost:8788' }, pedido).notification_url).toBeUndefined();
   });
-  it('cria o pedido com Basic Auth e exige URL https do checkout', async () => {
-    const fetchFalso = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'or_1', amount: 6480, checkouts: [{ payment_url: 'https://pagar.me/c/1' }] })));
+  it('cria a preferência com Bearer e exige link https', async () => {
+    const fetchFalso = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'pref1', init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref1' })));
     vi.stubGlobal('fetch', fetchFalso);
-    const criado = await criarPedido(env, montarPedido(env, pedido));
-    expect(criado).toMatchObject({ id: 'or_1', urlCheckout: 'https://pagar.me/c/1' });
-    expect(fetchFalso.mock.calls[0][1].headers.Authorization).toBe('Basic ' + btoa('sk_test_x:'));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'or_2', checkouts: [{ payment_url: 'javascript:alert(1)' }] }))));
-    await expect(criarPedido(env, montarPedido(env, pedido))).rejects.toThrow();
+    const criado = await criarPreferencia(env, montarPreferencia(env, pedido));
+    expect(criado.id).toBe('pref1');
+    expect(fetchFalso.mock.calls[0][1].headers.Authorization).toBe('Bearer TEST-123');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'pref2', init_point: 'javascript:alert(1)' }))));
+    await expect(criarPreferencia(env, montarPreferencia(env, pedido))).rejects.toThrow();
   });
-  it('só considera pago quando o valor pago cobre o total', () => {
-    expect(situacaoDoPagamento({ status: 'paid', charges: [{ status: 'paid', paid_amount: 6480, payment_method: 'pix' }] }, 6480)).toMatchObject({ situacao: 'paid', metodo: 'pix' });
-    expect(situacaoDoPagamento({ status: 'paid', charges: [{ status: 'paid', paid_amount: 100 }] }, 6480).situacao).toBe('divergente');
-    expect(situacaoDoPagamento({ status: 'pending', charges: [] }, 6480).situacao).toBe('pending');
-    expect(situacaoDoPagamento({ status: 'canceled', charges: [{ status: 'refunded' }] }, 6480).situacao).toBe('refunded');
+  it('busca os pagamentos pela referência e descarta os de outro pedido', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ results: [{ id: 1, external_reference: 'ELABCDEFGH' }, { id: 2, external_reference: 'ELOUTROXXX' }] }))));
+    const lista = await pagamentosDoPedido(env, 'ELABCDEFGH');
+    expect(lista.map((p) => p.id)).toEqual([1]);
+  });
+  it('só considera pago quando o valor aprovado cobre o total', () => {
+    expect(situacaoDosPagamentos([{ status: 'approved', transaction_amount: 64.8, payment_type_id: 'bank_transfer' }], 6480)).toMatchObject({ situacao: 'paid', metodo: 'pix' });
+    expect(situacaoDosPagamentos([{ status: 'approved', transaction_amount: 1 }], 6480).situacao).toBe('divergente');
+    expect(situacaoDosPagamentos([{ status: 'rejected' }, { status: 'pending', payment_type_id: 'ticket' }], 6480)).toMatchObject({ situacao: 'pending', metodo: 'boleto' });
+    expect(situacaoDosPagamentos([{ status: 'rejected' }, { status: 'cancelled' }], 6480).situacao).toBe('failed');
+    expect(situacaoDosPagamentos([{ status: 'refunded', payment_type_id: 'credit_card' }], 6480).situacao).toBe('refunded');
+    expect(situacaoDosPagamentos([], 6480).situacao).toBe('pending');
   });
 });
 
 describe('webhook e sessão', () => {
-  const requisicao = (auth) => new Request('https://x/api/webhooks/pagarme', { method: 'POST', headers: auth ? { Authorization: auth } : {} });
-  it('autentica o webhook com Basic Auth', async () => {
-    expect(await autenticarWebhook(requisicao('Basic ' + btoa('pg:segredo-longo')), env)).toBe(true);
-    expect(await autenticarWebhook(requisicao('Basic ' + btoa('pg:errada')), env)).toBe(false);
-    expect(await autenticarWebhook(requisicao(null), env)).toBe(false);
-    expect(await autenticarWebhook(requisicao('Basic ' + btoa('pg:segredo-longo')), { ...env, WEBHOOK_PASS: '' })).toBe(false);
+  const aviso = async ({ id = '123456', segredo = 'segredo-mp', ts = Math.floor(Date.now() / 1000), requisicao = 'req-1' } = {}) => {
+    const v1 = await hmacHex(segredo, montarManifest({ idDado: id, idRequisicao: requisicao, ts: String(ts) }));
+    return new Request(`https://x/api/webhooks/mercadopago?data.id=${id}&type=payment`, { method: 'POST', headers: { 'x-signature': `ts=${ts},v1=${v1}`, 'x-request-id': requisicao } });
+  };
+  it('monta o manifest como o Mercado Pago', () => {
+    expect(montarManifest({ idDado: 'ABC123', idRequisicao: 'r', ts: '10' })).toBe('id:abc123;request-id:r;ts:10;');
+    expect(montarManifest({ idDado: '', idRequisicao: 'r', ts: '10' })).toBe('request-id:r;ts:10;');
   });
-  it('extrai só o necessário do evento', () => {
-    expect(interpretarEvento({ id: 'hook_1', type: 'order.paid', data: { id: 'or_1', status: 'paid' } })).toEqual({ tipo: 'order.paid', idEvento: 'hook_1', idPedido: 'or_1' });
-    expect(interpretarEvento({ id: 'hook_2', type: 'charge.refunded', data: { id: 'ch_1', order: { id: 'or_9' } } }).idPedido).toBe('or_9');
-    expect(interpretarEvento({ id: 'hook_3', type: 'order.paid', data: { id: '../x' } })).toBeNull();
+  it('autentica o aviso pela assinatura secreta', async () => {
+    expect(await autenticarAviso(await aviso(), env, '123456')).toBe(true);
+    expect(await autenticarAviso(await aviso({ segredo: 'outro' }), env, '123456')).toBe(false);
+    expect(await autenticarAviso(await aviso(), env, '999999')).toBe(false);
+    expect(await autenticarAviso(await aviso({ ts: Math.floor(Date.now() / 1000) - 3600 }), env, '123456')).toBe(false);
+    expect(await autenticarAviso(await aviso(), { ...env, MP_WEBHOOK_SECRET: '' }, '123456')).toBe(false);
+  });
+  it('lê tipo e id da query ou do corpo', () => {
+    expect(interpretarAviso('https://x/h?data.id=55&type=payment', {})).toMatchObject({ tipo: 'payment', idDado: '55' });
+    expect(interpretarAviso('https://x/h', { type: 'payment', data: { id: 77 } })).toMatchObject({ tipo: 'payment', idDado: '77' });
   });
   it('assina e expira a sessão do painel', async () => {
     const agora = Date.now();

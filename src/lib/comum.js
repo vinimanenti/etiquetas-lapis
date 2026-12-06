@@ -63,7 +63,7 @@ export function montarRodape() {
           el('li', {}, el('a', { href: '/privacidade' }, 'Privacidade')))),
       el('div', {},
         el('h3', {}, 'Pagamento seguro'),
-        el('p', {}, 'Pix, cartão de crédito em até 4x sem juros ou boleto, processados pelo Pagar.me (Stone).'))),
+        el('p', {}, 'Pix ou cartão de crédito em até 4x sem juros, processados pelo Mercado Pago.'))),
     el('div', { class: 'rodape-fim' },
       el('span', {}, `${LOJA.razaoSocial} · CNPJ ${LOJA.cnpj}`),
       el('span', {}, `© ${new Date().getFullYear()} ${LOJA.nome}`))));
