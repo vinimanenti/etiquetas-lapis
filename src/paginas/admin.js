@@ -78,6 +78,7 @@ function desenharLista() {
     el('div', { class: 'painel-topo' },
       el('h1', {}, 'Pedidos'),
       el('div', { class: 'painel-botoes' },
+        el('button', { type: 'button', class: 'botao botao-claro', onclick: diagnostico }, 'Diagnóstico'),
         el('button', { type: 'button', class: 'botao botao-claro', onclick: carregarLista }, 'Atualizar'),
         el('button', { type: 'button', class: 'botao-texto', onclick: sair }, 'Sair'))),
     abas,
@@ -155,6 +156,28 @@ function desenharDetalhe({ pedido: p, kits }) {
       ['aguardando_pagamento', 'pagamento_falhou'].includes(p.status) || p.pagamento_status === 'divergente'
         ? el('button', { type: 'button', class: 'botao botao-claro', onclick: () => acao({ acao: 'sincronizar' }, 'Situação consultada no Mercado Pago.') }, 'Consultar Mercado Pago') : null,
       el('a', { class: 'botao-texto', href: `/api/admin/exportar?codigos=${p.codigo}`, download: '' }, 'CSV deste pedido'))));
+}
+
+/* ---------- Diagnóstico ---------- */
+async function diagnostico() {
+  raiz.replaceChildren(el('p', { class: 'cartao vazio' }, 'Testando a configuração…'));
+  try {
+    const d = await api('/api/admin/diagnostico');
+    const linha = (rotulo, t) => el('div', { class: `diag ${t.ok ? 'diag-ok' : 'diag-erro'}` }, el('strong', {}, `${t.ok ? '✓' : '✗'} ${rotulo}`), el('span', {}, t.mensagem));
+    raiz.replaceChildren(
+      el('div', { class: 'painel-topo' }, el('h1', {}, 'Diagnóstico'),
+        el('div', { class: 'painel-botoes' },
+          el('button', { type: 'button', class: 'botao botao-claro', onclick: diagnostico }, 'Testar de novo'),
+          el('button', { type: 'button', class: 'botao', onclick: carregarLista }, 'Voltar aos pedidos'))),
+      el('div', { class: 'cartao diag-caixa' },
+        linha('Banco de dados', d.testes.banco),
+        linha('Mercado Pago', d.testes.mercadoPago),
+        linha('Frenet', d.testes.frenet)),
+      el('div', { class: 'cartao diag-caixa' }, el('h2', {}, 'Configuração'),
+        el('dl', { class: 'diag-config' }, Object.entries(d.configuracao).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, typeof v === 'object' ? JSON.stringify(v) : String(v))]))));
+  } catch (falha) {
+    if (falha.status === 401) telaLogin(); else toast(falha.message, 'erro');
+  }
 }
 
 /* ---------- Início ---------- */

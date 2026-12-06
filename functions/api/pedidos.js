@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
     frete = opcoes.find((opcao) => opcao.codigo === freteCodigo);
   } catch (falha) {
     console.error('pedidos: frete', falha?.message);
-    return erro('Não foi possível confirmar o frete agora. Tente de novo em instantes.', 502);
+    return erro('Não foi possível confirmar o frete agora. Tente de novo em instantes.', 424);
   }
   if (!frete) return erro('O valor do frete mudou. Escolha a entrega de novo.', 409, { refazerFrete: true });
 
@@ -36,6 +36,6 @@ export async function onRequestPost({ request, env }) {
   } catch (falha) {
     console.error('pedidos: mercadopago', falha?.message, JSON.stringify(falha?.detalhes || '').slice(0, 800));
     await marcarFalhaNaCriacao(env.DB, codigo).catch(() => {});
-    return erro('Não foi possível abrir o pagamento agora. Nenhum valor foi cobrado — tente de novo em instantes.', 502);
+    return erro('Não foi possível abrir o pagamento agora. Nenhum valor foi cobrado — tente de novo em instantes.', 424);
   }
 }

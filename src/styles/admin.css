@@ -40,3 +40,11 @@ tr.aberta td { background: var(--lapis-claro); }
 .tag-pagamento_falhou, .tag-cancelado, .tag-reembolsado { background: #fde3e1; }
 .tag-alerta { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: var(--erro); color: #fff; font-size: 0.78rem; font-weight: 700; }
 @media (max-width: 980px) { .painel-grade:has(.detalhe:not([hidden])) { grid-template-columns: 1fr; } .detalhe { position: static; } }
+.diag-caixa { padding: 20px; display: grid; gap: 12px; margin-bottom: 18px; }
+.diag-caixa h2 { font-size: 1.2rem; margin: 0; }
+.diag { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--raio-p); border: 2px solid; }
+.diag-ok { background: #ddf3e8; border-color: var(--verde); }
+.diag-erro { background: #fde3e1; border-color: var(--erro); }
+.diag-config { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 0.95rem; }
+.diag-config dt { font-family: ui-monospace, monospace; font-weight: 700; }
+.diag-config dd { margin: 0; }

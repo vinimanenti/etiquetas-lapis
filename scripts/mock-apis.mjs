@@ -63,6 +63,7 @@ http.createServer(async (req, res) => {
     console.log(`[mock] preferência ${id} (${corpo.external_reference}) R$ ${total.toFixed(2)} · ${corpo.items.length} itens`);
     return enviar(res, 201, { id, init_point: `http://localhost:${PORTA}/pagar/${id}`, sandbox_init_point: `http://localhost:${PORTA}/pagar/${id}` });
   }
+  if (req.method === 'GET' && url.pathname === '/users/me') return enviar(res, 200, { id: 1, nickname: 'LOJA_TESTE', site_id: 'MLB' });
   if (req.method === 'GET' && url.pathname === '/v1/payments/search') {
     const ref = url.searchParams.get('external_reference');
     return enviar(res, 200, { results: [...pagamentos.values()].filter((p) => p.external_reference === ref).reverse() });

@@ -33,7 +33,7 @@ export async function onRequestPost({ params, env, request }) {
     if (!/^[A-Z0-9-]{4,40}$/.test(rastreio)) return erro('Informe um código de rastreio válido.');
     if (!(await marcarEnviado(env.DB, pedido.codigo, rastreio))) return erro('Só pedidos pagos ou em produção podem ser marcados como enviados.', 409);
   } else if (acao === 'sincronizar') {
-    try { await sincronizarComPagamento(env, pedido); } catch (falha) { return erro(`Não foi possível consultar o Mercado Pago: ${falha?.message}`, 502); }
+    try { await sincronizarComPagamento(env, pedido); } catch (falha) { return erro(`Não foi possível consultar o Mercado Pago: ${falha?.message}`, 424); }
   } else {
     return erro('Ação inválida.');
   }
