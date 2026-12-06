@@ -3,10 +3,10 @@
 export const LOJA = {
   nome: 'PrintLab Escolar',
   // WhatsApp com DDI + DDD, só números (ex.: 5514999999999).
-  whatsapp: '5514000000000',
+  whatsapp: '5514991048549',
   email: 'contato@printlabdtf.com.br',
-  cnpj: '00.000.000/0001-00',
-  razaoSocial: 'PrintLab — Garça/SP',
+  cnpj: '42.230.263/0001-37',
+  razaoSocial: 'PRINTLAB LTDA',
   cidade: 'Garça/SP',
 };
 
